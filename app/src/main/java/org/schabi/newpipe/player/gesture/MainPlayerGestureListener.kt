@@ -1,6 +1,7 @@
 package org.schabi.newpipe.player.gesture
 
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.OnTouchListener
@@ -30,12 +31,21 @@ class MainPlayerGestureListener(
     private val playerUi: MainPlayerUi
 ) : BasePlayerGestureListener(playerUi), OnTouchListener {
     private var isMoving = false
+    private var isLongPressing = false
+    private var previousPlaybackSpeed = 1.0f
 
     override fun onTouch(v: View, event: MotionEvent): Boolean {
         super.onTouch(v, event)
         if (event.action == MotionEvent.ACTION_UP && isMoving) {
             isMoving = false
             onScrollEnd(event)
+        }
+        if ((
+                event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL
+                ) && isLongPressing
+        ) {
+            endLongPressSpeed()
         }
         return when (event.action) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
@@ -52,12 +62,38 @@ class MainPlayerGestureListener(
         }
     }
 
+    override fun onLongPress(e: MotionEvent) {
+        if (player.currentState != Player.STATE_PLAYING || isMoving || isDoubleTapping) {
+            return
+        }
+        if (DEBUG) {
+            Log.d(TAG, "onLongPress() called with: e = [$e]")
+        }
+        previousPlaybackSpeed = player.playbackSpeed
+        isLongPressing = true
+        player.setPlaybackSpeedTemporary(LONG_PRESS_SPEED)
+        binding.root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        binding.longPressSpeedIndicator.animate(true, 150, AnimationType.ALPHA)
+    }
+
+    private fun endLongPressSpeed() {
+        if (!isLongPressing) {
+            return
+        }
+        if (DEBUG) {
+            Log.d(TAG, "endLongPressSpeed() called, restoring $previousPlaybackSpeed")
+        }
+        isLongPressing = false
+        player.setPlaybackSpeedTemporary(previousPlaybackSpeed)
+        binding.longPressSpeedIndicator.animate(false, 150, AnimationType.ALPHA)
+    }
+
     override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
         if (DEBUG) {
             Log.d(TAG, "onSingleTapConfirmed() called with: e = [$e]")
         }
 
-        if (isDoubleTapping) {
+        if (isDoubleTapping || isLongPressing) {
             return true
         }
         super.onSingleTapConfirmed(e)
@@ -170,7 +206,7 @@ class MainPlayerGestureListener(
         distanceX: Float,
         distanceY: Float
     ): Boolean {
-        if (initialEvent == null || !playerUi.isFullscreen) {
+        if (initialEvent == null || !playerUi.isFullscreen || isLongPressing) {
             return false
         }
 
@@ -236,5 +272,6 @@ class MainPlayerGestureListener(
         private val TAG = MainPlayerGestureListener::class.java.simpleName
         private val DEBUG = MainActivity.DEBUG
         private const val MOVEMENT_THRESHOLD = 40
+        private const val LONG_PRESS_SPEED = 2.0f
     }
 }

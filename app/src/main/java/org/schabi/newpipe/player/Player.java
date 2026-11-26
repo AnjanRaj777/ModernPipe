@@ -962,6 +962,15 @@ public final class Player implements PlaybackListener, Listener {
         setPlaybackParameters(speed, getPlaybackPitch(), getPlaybackSkipSilence());
     }
 
+    /**
+     * Temporarily sets the playback speed without saving it to shared preferences.
+     *
+     * @param speed the temporary playback speed
+     */
+    public void setPlaybackSpeedTemporary(final float speed) {
+        setPlaybackParameters(speed, getPlaybackPitch(), getPlaybackSkipSilence(), false);
+    }
+
     public float getPlaybackPitch() {
         return getPlaybackParameters().pitch;
     }
@@ -987,10 +996,20 @@ public final class Player implements PlaybackListener, Listener {
      */
     public void setPlaybackParameters(final float speed, final float pitch,
                                       final boolean skipSilence) {
+        setPlaybackParameters(speed, pitch, skipSilence, true);
+    }
+
+    private void setPlaybackParameters(final float speed, final float pitch,
+                                       final boolean skipSilence, final boolean saveToPrefs) {
+        if (exoPlayerIsNull()) {
+            return;
+        }
         final float roundedSpeed = Math.round(speed * 100.0f) / 100.0f;
         final float roundedPitch = Math.round(pitch * 100.0f) / 100.0f;
 
-        savePlaybackParametersToPrefs(this, roundedSpeed, roundedPitch, skipSilence);
+        if (saveToPrefs) {
+            savePlaybackParametersToPrefs(this, roundedSpeed, roundedPitch, skipSilence);
+        }
         simpleExoPlayer.setPlaybackParameters(
                 new PlaybackParameters(roundedSpeed, roundedPitch));
         simpleExoPlayer.setSkipSilenceEnabled(skipSilence);

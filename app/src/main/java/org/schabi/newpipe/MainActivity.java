@@ -76,6 +76,8 @@ import org.schabi.newpipe.fragments.MainFragment;
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment;
 import org.schabi.newpipe.fragments.list.comments.CommentRepliesFragment;
 import org.schabi.newpipe.fragments.list.search.SearchFragment;
+import org.schabi.newpipe.local.bookmark.BookmarkFragment;
+import org.schabi.newpipe.local.feed.FeedFragment;
 import org.schabi.newpipe.local.feed.notifications.NotificationWorker;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.event.OnKeyDownListener;
@@ -183,6 +185,8 @@ public class MainActivity extends AppCompatActivity {
         } catch (final Exception e) {
             ErrorUtil.showUiErrorSnackbar(this, "Setting up drawer", e);
         }
+        setupBottomNav();
+        updateBottomNavSelection();
         if (DeviceUtils.isTv(this)) {
             FocusOverlayView.setupFocusObserver(this);
         }
@@ -802,6 +806,39 @@ public class MainActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             toolbarLayoutBinding.toolbar.setNavigationOnClickListener(v -> onHomeButtonPressed());
         }
+        updateBottomNavSelection();
+    }
+
+    private void setupBottomNav() {
+        mainBinding.navHome.setOnClickListener(v ->
+                NavigationHelper.gotoMainFragment(getSupportFragmentManager()));
+        mainBinding.navSubscriptions.setOnClickListener(v ->
+                NavigationHelper.openFeedFragment(getSupportFragmentManager()));
+        mainBinding.navLibrary.setOnClickListener(v ->
+                NavigationHelper.openBookmarksFragment(getSupportFragmentManager()));
+        mainBinding.navDownloads.setOnClickListener(v ->
+                NavigationHelper.openDownloads(this));
+    }
+
+    private void updateBottomNavSelection() {
+        if (mainBinding == null) {
+            return;
+        }
+        final Fragment fragment = getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_holder);
+        final int homeBg = fragment instanceof MainFragment
+                ? R.drawable.yt_bottom_nav_item_active
+                : android.R.color.transparent;
+        final int subsBg = fragment instanceof FeedFragment
+                ? R.drawable.yt_bottom_nav_item_active
+                : android.R.color.transparent;
+        final int libBg = fragment instanceof BookmarkFragment
+                ? R.drawable.yt_bottom_nav_item_active
+                : android.R.color.transparent;
+        mainBinding.navHome.setBackgroundResource(homeBg);
+        mainBinding.navSubscriptions.setBackgroundResource(subsBg);
+        mainBinding.navLibrary.setBackgroundResource(libBg);
+        mainBinding.navDownloads.setBackgroundResource(android.R.color.transparent);
     }
 
     private void handleIntent(final Intent intent) {
