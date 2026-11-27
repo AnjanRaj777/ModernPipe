@@ -12,11 +12,22 @@
             android:id="@+id/fragment_holder"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginTop="?attr/actionBarSize" />
+            android:layout_marginTop="?attr/actionBarSize"
+            android:paddingBottom="80dp"
+            android:clipToPadding="false" />
 
         <include
             layout="@layout/toolbar_layout"
             android:id="@+id/toolbar_layout"/>
+
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/fragment_player_holder"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center_horizontal"
+            app:behavior_hideable="true"
+            app:behavior_peekHeight="0dp"
+            app:layout_behavior="org.schabi.newpipe.player.gesture.CustomBottomSheetBehavior" />
 
         <LinearLayout
             android:id="@+id/bottom_nav_bar"
@@ -27,11 +38,12 @@
             android:layout_marginEnd="14dp"
             android:layout_marginBottom="12dp"
             android:background="@drawable/yt_bottom_nav_bg"
-            android:elevation="8dp"
+            android:elevation="12dp"
             android:gravity="center"
             android:orientation="horizontal"
             android:paddingStart="6dp"
-            android:paddingEnd="6dp">
+            android:paddingEnd="6dp"
+            app:layout_behavior="org.schabi.newpipe.views.FloatingBottomNavBehavior">
 
             <ImageButton
                 android:id="@+id/nav_home"
@@ -75,22 +87,13 @@
                 android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/downloads"
+                android:contentDescription="@string/tab_bookmarks"
                 android:padding="10dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_file_download"
+                android:src="@drawable/ic_person"
                 app:tint="@color/white" />
 
         </LinearLayout>
-
-        <androidx.fragment.app.FragmentContainerView
-            android:id="@+id/fragment_player_holder"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center_horizontal"
-            app:behavior_hideable="true"
-            app:behavior_peekHeight="0dp"
-            app:layout_behavior="org.schabi.newpipe.player.gesture.CustomBottomSheetBehavior" />
 
     </org.schabi.newpipe.views.FocusAwareCoordinator>
 

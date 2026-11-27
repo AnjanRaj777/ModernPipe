@@ -106,6 +106,9 @@ class FeedFragment : BaseStateFragment<FeedState>() {
     private var updateListViewModeOnResume = false
     private var isRefreshing = false
 
+    // Track last time relative timestamps were refreshed (ms) to avoid doing it on every resume
+    private var lastRelativeTimeUpdateMs = 0L
+
     private var lastNewItemsCount = 0
 
     init {
@@ -170,7 +173,12 @@ class FeedFragment : BaseStateFragment<FeedState>() {
 
     override fun onResume() {
         super.onResume()
-        updateRelativeTimeViews()
+        // Only refresh relative timestamps if 60 s have passed — reduces CPU on tab switches
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - lastRelativeTimeUpdateMs >= 60_000L) {
+            lastRelativeTimeUpdateMs = nowMs
+            updateRelativeTimeViews()
+        }
 
         if (groupName.isNotEmpty()) {
             activity?.supportActionBar?.subtitle = groupName

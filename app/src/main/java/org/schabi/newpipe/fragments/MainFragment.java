@@ -30,6 +30,8 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentStatePagerAdapterMenuWorkaround;
 import androidx.preference.PreferenceManager;
 import androidx.viewpager.widget.ViewPager;
+import org.schabi.newpipe.MainActivity;
+import org.schabi.newpipe.views.NonSwipeableViewPager;
 
 import com.google.android.material.tabs.TabLayout;
 
@@ -109,8 +111,43 @@ public class MainFragment extends BaseFragment implements TabLayout.OnTabSelecte
         binding.mainTabLayout.setupWithViewPager(binding.pager);
         binding.mainTabLayout.addOnTabSelectedListener(this);
 
+        // Enable native ViewPager swipe and notify MainActivity on page change
+        if (binding.pager instanceof NonSwipeableViewPager) {
+            ((NonSwipeableViewPager) binding.pager).setSwipeEnabled(true);
+        }
+        binding.pager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener() {
+            @Override
+            public void onPageSelected(final int position) {
+                updateTitleForTab(position);
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).onMainPagerPageSelected(
+                            position, tabsList.size());
+                }
+            }
+        });
+
         setupTabs();
         updateTabLayoutPosition();
+    }
+
+    /**
+     * Scroll the internal ViewPager to the given page smoothly.
+     *
+     * @param page the 0-based page index to scroll to
+     */
+    public void scrollToPage(final int page) {
+        if (binding != null && page >= 0 && page < tabsList.size()) {
+            binding.pager.setCurrentItem(page, true);
+        }
+    }
+
+    /**
+     * Returns how many pages the internal ViewPager has.
+     *
+     * @return the number of pages in the internal ViewPager
+     */
+    public int getPagerCount() {
+        return tabsList.size();
     }
 
     @Override
@@ -196,9 +233,12 @@ public class MainFragment extends BaseFragment implements TabLayout.OnTabSelecte
 
         binding.pager.setAdapter(null);
         binding.pager.setAdapter(pagerAdapter);
+        // Only keep 1 page preloaded each side to reduce background fragment work
+        binding.pager.setOffscreenPageLimit(1);
 
         updateTabsIconAndDescription();
         updateTitleForTab(binding.pager.getCurrentItem());
+        binding.mainTabLayout.setVisibility(View.GONE);
 
         hasTabsChanged = false;
     }
@@ -254,6 +294,7 @@ public class MainFragment extends BaseFragment implements TabLayout.OnTabSelecte
         tabLayout.setTabRippleColor(ColorStateList.valueOf(iconColor).withAlpha(32));
         tabLayout.setTabIconTint(ColorStateList.valueOf(iconColor));
         tabLayout.setSelectedTabIndicatorColor(iconColor);
+        tabLayout.setVisibility(View.GONE);
     }
 
     @Override

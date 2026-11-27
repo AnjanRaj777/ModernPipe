@@ -32,16 +32,20 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageButton;
 import android.widget.Spinner;
 
 import androidx.annotation.NonNull;
@@ -49,6 +53,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.ActionMenuView;
+import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
@@ -78,6 +84,7 @@ import org.schabi.newpipe.fragments.list.comments.CommentRepliesFragment;
 import org.schabi.newpipe.fragments.list.search.SearchFragment;
 import org.schabi.newpipe.local.bookmark.BookmarkFragment;
 import org.schabi.newpipe.local.feed.FeedFragment;
+import org.schabi.newpipe.local.profile.ProfileFragment;
 import org.schabi.newpipe.local.feed.notifications.NotificationWorker;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.event.OnKeyDownListener;
@@ -115,6 +122,10 @@ public class MainActivity extends AppCompatActivity {
     private DrawerHeaderBinding drawerHeaderBinding;
     private DrawerLayoutBinding drawerLayoutBinding;
     private ToolbarLayoutBinding toolbarLayoutBinding;
+
+    private float swipeStartX;
+    private float swipeStartY;
+    private boolean trackingBottomNavSwipe;
 
     private ActionBarDrawerToggle toggle;
 
@@ -180,6 +191,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         setSupportActionBar(toolbarLayoutBinding.toolbar);
+        toolbarLayoutBinding.toolbar.setContentInsetStartWithNavigation(0);
         try {
             setupDrawer();
         } catch (final Exception e) {
@@ -187,6 +199,13 @@ public class MainActivity extends AppCompatActivity {
         }
         setupBottomNav();
         updateBottomNavSelection();
+        syncBottomNavWithPlayerSheet();
+        // Subtle fade-in of fragment content on each tab switch (120 ms, very lightweight)
+        if (mainBinding != null) {
+            mainBinding.fragmentHolder.setAlpha(0f);
+            mainBinding.fragmentHolder.animate().alpha(1f).setDuration(120).start();
+        }
+        toolbarLayoutBinding.toolbar.post(this::styleToolbarPills);
         if (DeviceUtils.isTv(this)) {
             FocusOverlayView.setupFocusObserver(this);
         }
@@ -562,6 +581,8 @@ public class MainActivity extends AppCompatActivity {
                 getString(R.string.enable_watch_history_key), true);
         drawerLayoutBinding.navigation.getMenu().findItem(ITEM_ID_HISTORY)
                 .setVisible(isHistoryEnabled);
+
+        syncBottomNavWithPlayerSheet();
     }
 
     @Override
@@ -742,8 +763,18 @@ public class MainActivity extends AppCompatActivity {
         }
 
         updateDrawerNavigation();
+        toolbarLayoutBinding.toolbar.post(this::styleToolbarPills);
 
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(final Menu menu) {
+        final boolean result = super.onPrepareOptionsMenu(menu);
+        if (toolbarLayoutBinding != null) {
+            toolbarLayoutBinding.toolbar.post(this::styleToolbarPills);
+        }
+        return result;
     }
 
     @Override
@@ -807,17 +838,129 @@ public class MainActivity extends AppCompatActivity {
             toolbarLayoutBinding.toolbar.setNavigationOnClickListener(v -> onHomeButtonPressed());
         }
         updateBottomNavSelection();
+        syncBottomNavWithPlayerSheet();
+        // Subtle fade-in of fragment content on each tab switch (120 ms, very lightweight)
+        if (mainBinding != null) {
+            mainBinding.fragmentHolder.setAlpha(0f);
+            mainBinding.fragmentHolder.animate().alpha(1f).setDuration(120).start();
+        }
+        toolbarLayoutBinding.toolbar.post(this::styleToolbarPills);
+    }
+
+    /**
+     * Styles the toolbar navigation button (menu/back) and action menu group
+     * with the same floating pill background as the bottom navigation bar.
+     */
+    private void styleToolbarPills() {
+        if (toolbarLayoutBinding == null) {
+            return;
+        }
+        final Toolbar toolbar = toolbarLayoutBinding.toolbar;
+        final float density = getResources().getDisplayMetrics().density;
+        final int pillHeight = Math.round(42 * density);
+        final int outerMargin = Math.round(10 * density);
+        final int navEndMargin = Math.round(8 * density);
+        final int menuPadH = Math.round(4 * density);
+
+        for (int i = 0; i < toolbar.getChildCount(); i++) {
+            final View child = toolbar.getChildAt(i);
+            if (child instanceof ImageButton) {
+                child.setBackgroundResource(R.drawable.yt_bottom_nav_bg);
+                final Toolbar.LayoutParams lp = (Toolbar.LayoutParams) child.getLayoutParams();
+                if (lp.width != pillHeight || lp.height != pillHeight) {
+                    lp.width = pillHeight;
+                    lp.height = pillHeight;
+                    lp.gravity = Gravity.CENTER_VERTICAL;
+                    lp.setMarginStart(outerMargin);
+                    lp.setMarginEnd(navEndMargin);
+                    child.setLayoutParams(lp);
+                }
+            } else if (child instanceof ActionMenuView) {
+                final ActionMenuView menuView = (ActionMenuView) child;
+                boolean hasVisibleItems = false;
+                for (int j = 0; j < menuView.getChildCount(); j++) {
+                    if (menuView.getChildAt(j).getVisibility() == View.VISIBLE) {
+                        hasVisibleItems = true;
+                        break;
+                    }
+                }
+                final Toolbar.LayoutParams lp = (Toolbar.LayoutParams) menuView.getLayoutParams();
+                final int targetHeight = hasVisibleItems
+                        ? pillHeight
+                        : ViewGroup.LayoutParams.WRAP_CONTENT;
+                final int targetMarginEnd = hasVisibleItems ? outerMargin : 0;
+                if (lp.height != targetHeight || lp.getMarginEnd() != targetMarginEnd) {
+                    lp.height = targetHeight;
+                    lp.gravity = Gravity.CENTER_VERTICAL | Gravity.END;
+                    lp.setMarginEnd(targetMarginEnd);
+                    menuView.setLayoutParams(lp);
+                }
+                if (hasVisibleItems) {
+                    menuView.setBackgroundResource(R.drawable.yt_bottom_nav_bg);
+                    menuView.setPaddingRelative(menuPadH, 0, menuPadH, 0);
+                } else {
+                    menuView.setBackground(null);
+                    menuView.setPaddingRelative(0, 0, 0, 0);
+                }
+            }
+        }
     }
 
     private void setupBottomNav() {
-        mainBinding.navHome.setOnClickListener(v ->
-                NavigationHelper.gotoMainFragment(getSupportFragmentManager()));
-        mainBinding.navSubscriptions.setOnClickListener(v ->
-                NavigationHelper.openFeedFragment(getSupportFragmentManager()));
-        mainBinding.navLibrary.setOnClickListener(v ->
-                NavigationHelper.openBookmarksFragment(getSupportFragmentManager()));
-        mainBinding.navDownloads.setOnClickListener(v ->
-                NavigationHelper.openDownloads(this));
+        mainBinding.navHome.setOnClickListener(v -> selectBottomNavTab(0));
+        mainBinding.navSubscriptions.setOnClickListener(v -> selectBottomNavTab(1));
+        mainBinding.navLibrary.setOnClickListener(v -> selectBottomNavTab(2));
+        mainBinding.navDownloads.setOnClickListener(v -> selectBottomNavTab(3));
+
+        final BottomSheetBehavior<FragmentContainerView> playerSheetBehavior =
+                BottomSheetBehavior.from(mainBinding.fragmentPlayerHolder);
+        playerSheetBehavior.addBottomSheetCallback(
+                new BottomSheetBehavior.BottomSheetCallback() {
+                    @Override
+                    public void onStateChanged(@NonNull final View bottomSheet,
+                                               final int newState) {
+                        updateBottomNavVisibility(newState);
+                    }
+
+                    @Override
+                    public void onSlide(@NonNull final View bottomSheet,
+                                        final float slideOffset) {
+                        if (slideOffset > 0.15f) {
+                            mainBinding.bottomNavBar.setVisibility(View.GONE);
+                        } else if (slideOffset <= 0.05f) {
+                            final int state = playerSheetBehavior.getState();
+                            if (state != BottomSheetBehavior.STATE_EXPANDED
+                                    && state != BottomSheetBehavior.STATE_HALF_EXPANDED) {
+                                mainBinding.bottomNavBar.setVisibility(View.VISIBLE);
+                                mainBinding.bottomNavBar.setTranslationY(0f);
+                            }
+                        }
+                    }
+                });
+        syncBottomNavWithPlayerSheet();
+        mainBinding.fragmentPlayerHolder.post(this::syncBottomNavWithPlayerSheet);
+    }
+
+    public void syncBottomNavWithPlayerSheet() {
+        if (mainBinding == null) {
+            return;
+        }
+        final int state = BottomSheetBehavior.from(mainBinding.fragmentPlayerHolder).getState();
+        updateBottomNavVisibility(state);
+    }
+
+    private void updateBottomNavVisibility(final int playerSheetState) {
+        if (mainBinding == null) {
+            return;
+        }
+        final boolean isVideoOpen = playerSheetState == BottomSheetBehavior.STATE_EXPANDED
+                || playerSheetState == BottomSheetBehavior.STATE_HALF_EXPANDED;
+        if (isVideoOpen) {
+            mainBinding.bottomNavBar.setVisibility(View.GONE);
+        } else {
+            mainBinding.bottomNavBar.setVisibility(View.VISIBLE);
+            mainBinding.bottomNavBar.setTranslationY(0f);
+        }
     }
 
     private void updateBottomNavSelection() {
@@ -826,19 +969,173 @@ public class MainActivity extends AppCompatActivity {
         }
         final Fragment fragment = getSupportFragmentManager()
                 .findFragmentById(R.id.fragment_holder);
-        final int homeBg = fragment instanceof MainFragment
-                ? R.drawable.yt_bottom_nav_item_active
-                : android.R.color.transparent;
-        final int subsBg = fragment instanceof FeedFragment
-                ? R.drawable.yt_bottom_nav_item_active
-                : android.R.color.transparent;
-        final int libBg = fragment instanceof BookmarkFragment
-                ? R.drawable.yt_bottom_nav_item_active
-                : android.R.color.transparent;
-        mainBinding.navHome.setBackgroundResource(homeBg);
-        mainBinding.navSubscriptions.setBackgroundResource(subsBg);
-        mainBinding.navLibrary.setBackgroundResource(libBg);
-        mainBinding.navDownloads.setBackgroundResource(android.R.color.transparent);
+        if (fragment instanceof MainFragment) {
+            highlightBottomNavIndex(0);
+        } else if (fragment instanceof FeedFragment) {
+            highlightBottomNavIndex(1);
+        } else if (fragment instanceof BookmarkFragment) {
+            highlightBottomNavIndex(2);
+        } else if (fragment instanceof ProfileFragment) {
+            highlightBottomNavIndex(3);
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(final MotionEvent ev) {
+        handleBottomNavSwipe(ev);
+        return super.dispatchTouchEvent(ev);
+    }
+
+    private void handleBottomNavSwipe(final MotionEvent ev) {
+        final int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            swipeStartX = ev.getRawX();
+            swipeStartY = ev.getRawY();
+            final float edgeMargin = 24 * getResources().getDisplayMetrics().density;
+            trackingBottomNavSwipe = swipeStartX > edgeMargin
+                    && canSwipeBottomNav()
+                    && !isTouchInsideHorizontalScroll(
+                            mainBinding.fragmentHolder, swipeStartX, swipeStartY);
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN
+                || action == MotionEvent.ACTION_CANCEL) {
+            trackingBottomNavSwipe = false;
+        } else if (action == MotionEvent.ACTION_UP && trackingBottomNavSwipe) {
+            trackingBottomNavSwipe = false;
+            final float dx = ev.getRawX() - swipeStartX;
+            final float dy = ev.getRawY() - swipeStartY;
+            final float minSwipeDistance = 56 * getResources().getDisplayMetrics().density;
+            if (Math.abs(dx) > minSwipeDistance && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                final int currentIndex = getCurrentBottomNavIndex();
+                if (currentIndex == -1) {
+                    return;
+                }
+                final int targetIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1;
+                if (targetIndex >= 0 && targetIndex <= 3) {
+                    selectBottomNavTab(targetIndex);
+                }
+            }
+        }
+    }
+
+    private boolean canSwipeBottomNav() {
+        if (mainBinding == null || getCurrentBottomNavIndex() == -1) {
+            return false;
+        }
+        // Let ViewPager handle swipes natively when on MainFragment
+        if (getCurrentBottomNavIndex() == 0) {
+            return false;
+        }
+        if (mainBinding.getRoot().isDrawerOpen(GravityCompat.START)) {
+            return false;
+        }
+        final int sheetState = BottomSheetBehavior.from(mainBinding.fragmentPlayerHolder)
+                .getState();
+        return sheetState != BottomSheetBehavior.STATE_EXPANDED
+                && sheetState != BottomSheetBehavior.STATE_HALF_EXPANDED;
+    }
+
+    private int getCurrentBottomNavIndex() {
+        final Fragment fragment = getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_holder);
+        if (fragment instanceof MainFragment) {
+            return 0;
+        } else if (fragment instanceof FeedFragment) {
+            return 1;
+        } else if (fragment instanceof BookmarkFragment) {
+            return 2;
+        } else if (fragment instanceof ProfileFragment) {
+            return 3;
+        }
+        return -1;
+    }
+
+    // -------------------------------------------------------------------------
+    // Bottom-nav tab selection (called by buttons and swipe dispatcher)
+    // -------------------------------------------------------------------------
+
+    /** Currently selected ViewPager page inside MainFragment (0-based). -1 if not on Home. */
+    private int mainPagerCurrentPage = 0;
+
+    /**
+     * Called by MainFragment whenever its internal ViewPager page changes.
+     * Maps the pager position proportionally across the 4 bottom-nav slots
+     * so the pill slides as the user swipes through Home sub-tabs.
+     *
+     * @param page       the 0-based selected page index
+     * @param totalPages the total number of pages
+     */
+    public void onMainPagerPageSelected(final int page, final int totalPages) {
+        mainPagerCurrentPage = page;
+        // Keep Home pill always highlighted while in MainFragment
+        highlightBottomNavIndex(0);
+    }
+
+    private void highlightBottomNavIndex(final int index) {
+        if (mainBinding == null) {
+            return;
+        }
+        final int active = R.drawable.yt_bottom_nav_item_active;
+        final int none = android.R.color.transparent;
+        mainBinding.navHome.setBackgroundResource(index == 0 ? active : none);
+        mainBinding.navSubscriptions.setBackgroundResource(index == 1 ? active : none);
+        mainBinding.navLibrary.setBackgroundResource(index == 2 ? active : none);
+        mainBinding.navDownloads.setBackgroundResource(index == 3 ? active : none);
+    }
+
+    private void selectBottomNavTab(final int index) {
+        // If already on MainFragment and tapping Home, scroll pager forward/back
+        final Fragment current = getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_holder);
+        if (index == 0 && current instanceof MainFragment) {
+            final MainFragment mf = (MainFragment) current;
+            final int next = (mainPagerCurrentPage + 1) % Math.max(1, mf.getPagerCount());
+            mf.scrollToPage(next);
+            return;
+        }
+        switch (index) {
+            case 0:
+                NavigationHelper.gotoMainFragment(getSupportFragmentManager());
+                break;
+            case 1:
+                NavigationHelper.openFeedFragment(getSupportFragmentManager());
+                break;
+            case 2:
+                NavigationHelper.openBookmarksFragment(getSupportFragmentManager());
+                break;
+            case 3:
+                NavigationHelper.openProfileFragment(getSupportFragmentManager());
+                break;
+            default:
+                break;
+        }
+    }
+
+    private boolean isTouchInsideHorizontalScroll(final View view,
+                                                  final float rawX,
+                                                  final float rawY) {
+        if (view.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        final int[] loc = new int[2];
+        view.getLocationOnScreen(loc);
+        final boolean inside = rawX >= loc[0] && rawX <= loc[0] + view.getWidth()
+                && rawY >= loc[1] && rawY <= loc[1] + view.getHeight();
+        if (!inside) {
+            return false;
+        }
+        if (view instanceof HorizontalScrollView
+                || (view.canScrollHorizontally(-1) || view.canScrollHorizontally(1))) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            final ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (isTouchInsideHorizontalScroll(group.getChildAt(i), rawX, rawY)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void handleIntent(final Intent intent) {

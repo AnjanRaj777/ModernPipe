@@ -27,15 +27,42 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/play_queue"
+    <FrameLayout
+        android:id="@+id/music_content_area"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_above="@id/metadata"
-        android:layout_below="@id/appbar"
-        android:scrollbars="vertical"
-        app:layoutManager="LinearLayoutManager"
-        tools:listitem="@layout/play_queue_item" />
+        android:layout_below="@id/appbar">
+
+        <LinearLayout
+            android:id="@+id/music_artwork_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/music_artwork"
+                android:layout_width="260dp"
+                android:layout_height="260dp"
+                android:background="@android:color/black"
+                android:scaleType="centerCrop"
+                android:src="@drawable/placeholder_thumbnail_video"
+                app:shapeAppearanceOverlay="@style/RoundedThumbnailCardImageView" />
+
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/play_queue"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scrollbars="vertical"
+            android:visibility="gone"
+            app:layoutManager="LinearLayoutManager"
+            tools:listitem="@layout/play_queue_item" />
+
+    </FrameLayout>
 
     <org.schabi.newpipe.views.NewPipeTextView
         android:id="@+id/seek_display"
@@ -64,8 +91,12 @@
         android:background="?attr/selectableItemBackground"
         android:clickable="true"
         android:focusable="true"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="8dp"
+        android:paddingStart="24dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="12dp"
         tools:ignore="RtlHardcoded,RtlSymmetry">
 
         <org.schabi.newpipe.views.NewPipeTextView
@@ -74,18 +105,21 @@
             android:layout_height="wrap_content"
             android:ellipsize="marquee"
             android:fadingEdge="horizontal"
+            android:gravity="center"
             android:marqueeRepeatLimit="marquee_forever"
             android:scrollHorizontally="true"
             android:singleLine="true"
             android:textAppearance="?android:attr/textAppearanceLarge"
-            android:textSize="14sp"
-            tools:text="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Duis nec aliquam augue, eget cursus est. Ut id tristique enim, ut scelerisque tellus. Sed ultricies ipsum non mauris ultricies, commodo malesuada velit porta." />
+            android:textSize="20sp"
+            android:textStyle="bold"
+            tools:text="Track Title" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:orientation="horizontal">
 
             <!-- Video author -->
 
@@ -96,12 +130,13 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="marquee"
                 android:fadingEdge="horizontal"
+                android:gravity="center"
                 android:marqueeRepeatLimit="marquee_forever"
                 android:scrollHorizontally="true"
                 android:singleLine="true"
                 android:textAppearance="?android:attr/textAppearanceMedium"
-                android:textSize="12sp"
-                tools:text="Duis posuere arcu condimentum lobortis mattis." />
+                android:textSize="14sp"
+                tools:text="Artist Name" />
 
             <!-- Play queue progress / total duration -->
             <org.schabi.newpipe.views.NewPipeTextView
@@ -182,9 +217,9 @@
         android:id="@+id/playback_controls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_above="@+id/btn_toggle_queue"
+        android:layout_marginBottom="16dp"
         android:orientation="horizontal"
-        android:layout_alignParentBottom="true"
-        android:layout_marginBottom="12dp"
         tools:ignore="RtlHardcoded">
 
         <ImageButton
@@ -234,25 +269,26 @@
 
         <ImageButton
             android:id="@+id/control_play_pause"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
             android:layout_centerHorizontal="true"
             android:layout_centerVertical="true"
-            android:layout_marginLeft="5dp"
-            android:layout_marginRight="5dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginLeft="10dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/yt_bottom_nav_item_active"
             android:clickable="true"
             android:focusable="true"
+            android:padding="14dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_pause"
-            app:tint="?attr/colorAccent"
+            app:tint="@color/white"
             tools:ignore="ContentDescription" />
 
         <ProgressBar
             android:id="@+id/control_progress_bar"
             style="?android:attr/progressBarStyleLargeInverse"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
             android:layout_centerInParent="true"
             android:layout_centerHorizontal="true"
             android:layout_centerVertical="true"
@@ -314,4 +350,24 @@
             tools:ignore="ContentDescription" />
 
     </RelativeLayout>
+
+    <org.schabi.newpipe.views.NewPipeTextView
+        android:id="@+id/btn_toggle_queue"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_alignParentBottom="true"
+        android:layout_centerHorizontal="true"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/yt_action_pill_bg"
+        android:clickable="true"
+        android:drawableStart="@drawable/ic_list"
+        android:drawablePadding="8dp"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:text="@string/title_activity_play_queue"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 </RelativeLayout>

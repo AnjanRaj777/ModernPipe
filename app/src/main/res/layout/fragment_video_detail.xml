@@ -5,13 +5,14 @@
     android:id="@+id/video_item_detail"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/windowBackground"
+    android:background="@android:color/transparent"
     android:focusableInTouchMode="true">
 
     <androidx.coordinatorlayout.widget.CoordinatorLayout
         android:id="@+id/detail_main_content"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="match_parent"
+        android:background="?attr/windowBackground">
 
         <com.google.android.material.appbar.AppBarLayout
             android:id="@+id/app_bar_layout"
@@ -618,109 +619,115 @@
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
-    <RelativeLayout
+    <FrameLayout
         android:id="@+id/overlay_layout"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="?attr/card_item_background_color">
+        android:background="@android:color/transparent"
+        android:clickable="false"
+        android:focusable="false">
 
-        <ImageButton
-            android:id="@+id/overlay_thumbnail"
-            android:layout_width="62dp"
-            android:layout_height="60dp"
-            android:layout_alignParentStart="true"
-            android:background="@color/transparent_background_color"
-            android:gravity="center_vertical"
-            android:paddingLeft="@dimen/video_item_search_padding"
-            android:paddingRight="@dimen/video_item_search_padding"
-            android:scaleType="fitCenter"
-            tools:ignore="ContentDescription" />
+        <androidx.cardview.widget.CardView
+            android:id="@+id/overlay_pip_card"
+            android:layout_width="184dp"
+            android:layout_height="104dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="78dp"
+            app:cardBackgroundColor="@android:color/black"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="10dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <ImageButton
+                    android:id="@+id/overlay_thumbnail"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/black"
+                    android:scaleType="centerCrop"
+                    tools:ignore="ContentDescription" />
+
+                <FrameLayout
+                    android:id="@+id/overlay_player_placeholder"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone" />
+
+                <View
+                    android:id="@+id/overlay_pip_click_target"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true" />
+
+                <ImageButton
+                    android:id="@+id/overlay_play_pause_button"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/yt_mini_player_circle_btn_bg"
+                    android:contentDescription="@string/pause"
+                    android:focusable="true"
+                    android:focusedByDefault="true"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_play_arrow"
+                    app:tint="@color/white" />
+
+                <ImageButton
+                    android:id="@+id/overlay_close_button"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_gravity="top|end"
+                    android:layout_margin="6dp"
+                    android:background="@drawable/yt_mini_player_circle_btn_bg"
+                    android:contentDescription="@string/close"
+                    android:padding="5dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_close"
+                    app:tint="@color/white" />
+
+            </FrameLayout>
+
+        </androidx.cardview.widget.CardView>
 
         <LinearLayout
             android:id="@+id/overlay_metadata_layout"
-            android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:layout_toStartOf="@+id/overlay_buttons_layout"
-            android:layout_toEndOf="@+id/overlay_thumbnail"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             android:orientation="vertical"
-            android:theme="@style/ContrastTintTheme"
-            tools:ignore="RtlHardcoded">
+            android:visibility="gone">
 
             <org.schabi.newpipe.views.NewPipeTextView
                 android:id="@+id/overlay_title_text_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:fadingEdge="horizontal"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:scrollHorizontally="true"
-                android:singleLine="true"
-                android:textAppearance="?android:attr/textAppearanceLarge"
-                android:textSize="@dimen/video_item_search_title_text_size"
-                tools:ignore="RtlHardcoded"
-                tools:text="The Video Title LONG very LONVideo Title LONG very LONG" />
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
 
             <org.schabi.newpipe.views.NewPipeTextView
                 android:id="@+id/overlay_channel_text_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:fadingEdge="horizontal"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:scrollHorizontally="true"
-                android:singleLine="true"
-                android:textAppearance="?android:attr/textAppearanceSmall"
-                android:textSize="@dimen/video_item_search_uploader_text_size"
-                tools:text="The Video Artist  LONG very LONG very Long" />
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
 
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/overlay_buttons_layout"
-            android:layout_width="wrap_content"
-            android:layout_height="60dp"
-            android:layout_alignParentEnd="true"
-            android:gravity="center_vertical"
-            android:theme="@style/ContrastTintTheme"
-            tools:ignore="RtlHardcoded">
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone">
 
             <ImageButton
                 android:id="@+id/overlay_play_queue_button"
-                android:layout_width="40dp"
-                android:layout_height="match_parent"
-                android:background="?attr/selectableItemBackground"
-                android:contentDescription="@string/title_activity_play_queue"
-                android:scaleType="center"
-                android:src="@drawable/ic_list"
-                tools:ignore="RtlHardcoded" />
-
-            <ImageButton
-                android:id="@+id/overlay_play_pause_button"
-                android:layout_width="40dp"
-                android:layout_height="match_parent"
-                android:background="?attr/selectableItemBackground"
-                android:contentDescription="@string/pause"
-                android:focusable="true"
-                android:focusedByDefault="true"
-                android:scaleType="center"
-                android:src="@drawable/ic_play_arrow" />
-
-            <ImageButton
-                android:id="@+id/overlay_close_button"
-                android:layout_width="48dp"
-                android:layout_height="match_parent"
-                android:background="?attr/selectableItemBackground"
-                android:contentDescription="@string/close"
-                android:paddingRight="8dp"
-                android:scaleType="center"
-                android:src="@drawable/ic_close"
-                tools:ignore="RtlSymmetry" />
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:contentDescription="@string/title_activity_play_queue" />
 
         </LinearLayout>
 
-    </RelativeLayout>
+    </FrameLayout>
 
 </FrameLayout>

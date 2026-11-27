@@ -142,7 +142,7 @@ public final class VideoDetailFragment
         OnKeyDownListener {
     public static final String KEY_SWITCHING_PLAYERS = "switching_players";
 
-    private static final float MAX_OVERLAY_ALPHA = 0.9f;
+    private static final float MAX_OVERLAY_ALPHA = 1.0f;
     private static final float MAX_PLAYER_HEIGHT = 0.7f;
 
     public static final String ACTION_SHOW_MAIN_PLAYER =
@@ -372,6 +372,18 @@ public final class VideoDetailFragment
 
         updateOverlayPlayQueueButtonVisibility();
 
+        // When the user comes back to the app while a popup (floating window) player is running,
+        // automatically switch it back to the in-app mini/main player so the video plays inside
+        // the app instead of staying in the separate popup overlay.
+        if (isPlayerAvailable() && player.getPlayerType() == PlayerType.POPUP
+                && currentInfo != null) {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (isPlayerAvailable() && player.getPlayerType() == PlayerType.POPUP) {
+                    openMainPlayer();
+                }
+            });
+        }
+
         setupBrightness();
 
         if (tabSettingsChanged) {
@@ -521,9 +533,15 @@ public final class VideoDetailFragment
                     VideoDetailPlayerCrasher.onCrashThePlayer(requireContext(), player));
         }
 
-        final View.OnClickListener overlayListener = v -> bottomSheetBehavior
-                .setState(BottomSheetBehavior.STATE_EXPANDED);
+        final View.OnClickListener overlayListener = v -> {
+            if (isPlayerAvailable() && player.getPlayerType() == PlayerType.AUDIO) {
+                openPlayQueue(requireContext());
+            } else {
+                bottomSheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        };
         binding.overlayThumbnail.setOnClickListener(overlayListener);
+        binding.overlayPipClickTarget.setOnClickListener(overlayListener);
         binding.overlayMetadataLayout.setOnClickListener(overlayListener);
         binding.overlayButtonsLayout.setOnClickListener(overlayListener);
         binding.overlayCloseButton.setOnClickListener(v -> bottomSheetBehavior
@@ -1170,8 +1188,10 @@ public final class VideoDetailFragment
         if (append) {
             NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.AUDIO);
         } else {
-            replaceQueueIfUserConfirms(() -> NavigationHelper
-                    .playOnBackgroundPlayer(activity, queue, true));
+            replaceQueueIfUserConfirms(() -> {
+                NavigationHelper.playOnBackgroundPlayer(activity, queue, true);
+                NavigationHelper.openPlayQueue(activity);
+            });
         }
     }
 
@@ -1295,23 +1315,58 @@ public final class VideoDetailFragment
             player.UIs().get(MainPlayerUi.class).ifPresent(playerUi -> {
                 // sometimes binding would be null here, even though getView() != null above u.u
                 if (binding != null) {
-                    // Only reparent the view if it's not already in the playerPlaceholder.
-                    // Removing and re-adding a SurfaceView destroys its native surface,
-                    // causing a black screen until the video decoder hits the next
-                    // keyframe (2-5 seconds on typical DASH/HLS streams).
-                    if (playerUi.getBinding().getRoot().getParent()
-                            != binding.playerPlaceholder) {
-                        playerUi.removeViewFromParent();
-                        binding.playerPlaceholder.addView(playerUi.getBinding().getRoot());
+                    if (bottomSheetState == BottomSheetBehavior.STATE_COLLAPSED
+                            && player.videoPlayerSelected()) {
+                        attachPlayerToPipOverlay();
+                    } else {
+                        attachPlayerToMainPlaceholder();
                     }
-                    playerUi.setupVideoSurfaceIfNeeded();
                 }
             });
         });
     }
 
+    private void attachPlayerToPipOverlay() {
+        if (binding == null || !isPlayerAvailable() || !player.videoPlayerSelected()) {
+            return;
+        }
+        player.UIs().get(MainPlayerUi.class).ifPresent(playerUi -> {
+            playerUi.hideControls(0, 0);
+            binding.overlayPlayerPlaceholder.setVisibility(View.VISIBLE);
+            if (playerUi.getBinding().getRoot().getParent()
+                    != binding.overlayPlayerPlaceholder) {
+                playerUi.removeViewFromParent();
+                binding.overlayPlayerPlaceholder.addView(playerUi.getBinding().getRoot());
+            }
+            final int pipHeight = binding.overlayPipCard.getHeight() > 0
+                    ? binding.overlayPipCard.getHeight()
+                    : Math.round(104 * getResources().getDisplayMetrics().density);
+            playerUi.getBinding().surfaceView.setHeights(pipHeight, pipHeight);
+            playerUi.setupVideoSurfaceIfNeeded();
+        });
+    }
+
+    private void attachPlayerToMainPlaceholder() {
+        if (binding == null || !isPlayerAvailable()) {
+            return;
+        }
+        binding.overlayPlayerPlaceholder.setVisibility(View.GONE);
+        player.UIs().get(MainPlayerUi.class).ifPresent(playerUi -> {
+            if (playerUi.getBinding().getRoot().getParent()
+                    != binding.playerPlaceholder) {
+                playerUi.removeViewFromParent();
+                binding.playerPlaceholder.addView(playerUi.getBinding().getRoot());
+            }
+            setHeightThumbnail();
+            playerUi.setupVideoSurfaceIfNeeded();
+        });
+    }
+
     private void removeVideoPlayerView() {
         makeDefaultHeightForVideoPlaceholder();
+        if (binding != null) {
+            binding.overlayPlayerPlaceholder.setVisibility(View.GONE);
+        }
 
         if (player != null) {
             player.UIs().get(VideoPlayerUi.class).ifPresent(VideoPlayerUi::removeViewFromParent);
@@ -2274,6 +2329,10 @@ public final class VideoDetailFragment
             currentWorker.dispose();
         }
         playerHolder.stopService();
+        if (binding != null) {
+            binding.overlayPlayerPlaceholder.removeAllViews();
+            binding.overlayPlayerPlaceholder.setVisibility(View.GONE);
+        }
         setInitialData(0, null, "", null);
         currentInfo = null;
         updateOverlayData(null, null, List.of());
@@ -2324,21 +2383,8 @@ public final class VideoDetailFragment
      * @param showMore whether main fragment should be expanded or not
      */
     private void manageSpaceAtTheBottom(final boolean showMore) {
-        final int peekHeight = getResources().getDimensionPixelSize(R.dimen.mini_player_height);
-        final ViewGroup holder = requireActivity().findViewById(R.id.fragment_holder);
-        final int newBottomPadding;
-        if (showMore) {
-            newBottomPadding = 0;
-        } else {
-            newBottomPadding = peekHeight;
-        }
-        if (holder.getPaddingBottom() == newBottomPadding) {
-            return;
-        }
-        holder.setPadding(holder.getPaddingLeft(),
-                holder.getPaddingTop(),
-                holder.getPaddingRight(),
-                newBottomPadding);
+        // Keep fragment_holder's bottom padding intact so lists never get covered
+        // by the floating bottom navigation bar.
     }
 
     private void setupBottomPlayer() {
@@ -2357,10 +2403,19 @@ public final class VideoDetailFragment
             bottomSheetBehavior.setPeekHeight(peekHeight);
             if (bottomSheetState == BottomSheetBehavior.STATE_COLLAPSED) {
                 binding.overlayLayout.setAlpha(MAX_OVERLAY_ALPHA);
+                binding.detailMainContent.setAlpha(0f);
+                binding.detailMainContent.setVisibility(View.INVISIBLE);
+                attachPlayerToPipOverlay();
             } else if (bottomSheetState == BottomSheetBehavior.STATE_EXPANDED) {
                 binding.overlayLayout.setAlpha(0);
+                binding.detailMainContent.setAlpha(1f);
+                binding.detailMainContent.setVisibility(View.VISIBLE);
                 setOverlayElementsClickable(false);
+                attachPlayerToMainPlaceholder();
             }
+        }
+        if (activity instanceof org.schabi.newpipe.MainActivity) {
+            ((org.schabi.newpipe.MainActivity) activity).syncBottomNavWithPlayerSheet();
         }
 
         bottomSheetCallback = new BottomSheetBehavior.BottomSheetCallback() {
@@ -2384,6 +2439,7 @@ public final class VideoDetailFragment
                         // Disable click because overlay buttons located on top of buttons
                         // from the player
                         setOverlayElementsClickable(false);
+                        attachPlayerToMainPlaceholder();
                         hideSystemUiIfNeeded();
                         // Conditions when the player should be expanded to fullscreen
                         if (DeviceUtils.isLandscape(requireContext())
@@ -2408,6 +2464,7 @@ public final class VideoDetailFragment
                             player.UIs().get(MainPlayerUi.class)
                                     .ifPresent(MainPlayerUi::closeItemsList);
                         }
+                        attachPlayerToPipOverlay();
                         setOverlayLook(binding.appBarLayout, behavior, 0);
                         break;
                     case BottomSheetBehavior.STATE_DRAGGING:
@@ -2481,6 +2538,10 @@ public final class VideoDetailFragment
             return;
         }
         binding.overlayLayout.setAlpha(Math.min(MAX_OVERLAY_ALPHA, 1 - slideOffset));
+        final float detailAlpha = Math.max(0f, Math.min(1f, slideOffset));
+        binding.detailMainContent.setAlpha(detailAlpha);
+        binding.detailMainContent.setVisibility(
+                detailAlpha <= 0.01f ? View.INVISIBLE : View.VISIBLE);
         // These numbers are not special. They just do a cool transition
         behavior.setTopAndBottomOffset(
                 (int) (-binding.detailThumbnailImageView.getHeight() * 2 * (1 - slideOffset) / 3));
@@ -2490,6 +2551,7 @@ public final class VideoDetailFragment
     private void setOverlayElementsClickable(final boolean enable) {
         binding.overlayThumbnail.setClickable(enable);
         binding.overlayThumbnail.setLongClickable(enable);
+        binding.overlayPipClickTarget.setClickable(enable);
         binding.overlayMetadataLayout.setClickable(enable);
         binding.overlayMetadataLayout.setLongClickable(enable);
         binding.overlayButtonsLayout.setClickable(enable);

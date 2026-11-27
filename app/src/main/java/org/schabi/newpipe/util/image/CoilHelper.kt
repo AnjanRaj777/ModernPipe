@@ -13,6 +13,7 @@ import coil3.request.error
 import coil3.request.placeholder
 import coil3.request.target
 import coil3.request.transformations
+import coil3.size.Scale
 import coil3.size.Size
 import coil3.target.Target
 import coil3.toBitmap
@@ -176,6 +177,9 @@ object CoilHelper {
             .error(placeholderResId)
             .memoryCacheKey(takenUrl)
             .diskCacheKey(takenUrl)
+            // Cap thumbnail decode size to 320×180 to reduce GPU/CPU load
+            .size(Size(320, 180))
+            .scale(Scale.FILL)
             .apply {
                 if (takenUrl != null || showPlaceholderWhileLoading) {
                     placeholder(placeholderResId)

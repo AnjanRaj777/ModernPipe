@@ -47,6 +47,7 @@ import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.PermissionHelper;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.ThemeHelper;
+import org.schabi.newpipe.util.image.CoilHelper;
 
 import java.util.List;
 import java.util.Optional;
@@ -287,6 +288,7 @@ public final class PlayQueueActivity extends AppCompatActivity
         queueControlBinding.controlFastForward.setOnClickListener(this);
         queueControlBinding.controlForward.setOnClickListener(this);
         queueControlBinding.controlShuffle.setOnClickListener(this);
+        queueControlBinding.btnToggleQueue.setOnClickListener(this);
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -459,6 +461,12 @@ public final class PlayQueueActivity extends AppCompatActivity
             scrollToSelected();
         } else if (view.getId() == queueControlBinding.liveSync.getId()) {
             player.seekToDefault();
+        } else if (view.getId() == queueControlBinding.btnToggleQueue.getId()) {
+            final boolean showQueue =
+                    queueControlBinding.playQueue.getVisibility() != View.VISIBLE;
+            queueControlBinding.playQueue.setVisibility(showQueue ? View.VISIBLE : View.GONE);
+            queueControlBinding.musicArtworkContainer.setVisibility(
+                    showQueue ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -571,6 +579,8 @@ public final class PlayQueueActivity extends AppCompatActivity
         if (info != null) {
             queueControlBinding.songName.setText(info.getName());
             queueControlBinding.artistName.setText(info.getUploaderName());
+            CoilHelper.INSTANCE.loadDetailsThumbnail(
+                    queueControlBinding.musicArtwork, info.getThumbnails());
 
             queueControlBinding.endTime.setVisibility(View.GONE);
             queueControlBinding.liveSync.setVisibility(View.GONE);
